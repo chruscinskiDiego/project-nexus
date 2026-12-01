@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Nexus Foundation Health
+  version: 1.0.0
+  description: >-
+    Única interface HTTP da Spec 01. Verifica conexão real e extensão pgvector
+    compatível em cada chamada; não comprova aplicação de todo o schema.
+servers:
+  - url: http://localhost:3000
+security: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Verificar conexão e compatibilidade vetorial
+      description: >-
+        Executa SELECT 1 e consulta extversion em pg_extension para vector.
+        Sucesso exige versão estável igual ou superior a 0.8.0, comparada
+        numericamente. Sem dependência de login, tokens ou serviços externos.
+      responses:
+        '200':
+          description: Banco acessível e pgvector compatível.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSuccess'
+              example:
+                status: ok
+                database: connected
+                pgvectorVersion: 0.8.0
+        '503':
+          description: >-
+            Falha ou timeout da conexão/consulta, extensão ausente ou versão
+            incompatível/ilegível. Nenhum erro bruto, segredo ou stack é retornado.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DatabaseUnavailable'
+                  - $ref: '#/components/schemas/PgvectorMissing'
+                  - $ref: '#/components/schemas/PgvectorUnsupported'
+              examples:
+                databaseUnavailable:
+                  value:
+                    status: error
+                    database: disconnected
+                    pgvectorVersion: null
+                    reason: DATABASE_UNAVAILABLE
+                    message: Database unavailable
+                pgvectorMissing:
+                  value:
+                    status: error
+                    database: connected
+                    pgvectorVersion: null
+                    reason: PGVECTOR_MISSING
+                    message: pgvector extension is not installed
+                pgvectorUnsupported:
+                  value:
+                    status: error
+                    database: connected
+                    pgvectorVersion: 0.7.4
+                    reason: PGVECTOR_UNSUPPORTED
+                    message: pgvector version is unsupported
+components:
+  schemas:
+    HealthSuccess:
+      type: object
+      additionalProperties: false
+      required: [status, database, pgvectorVersion]
+      properties:
+        status:
+          const: ok
+        database:
+          const: connected
+        pgvectorVersion:
+          type: string
+          pattern: '^\d+\.\d+\.\d+$'
+          description: Versão realmente instalada; deve ser numericamente >= 0.8.0.
+    DatabaseUnavailable:
+      type: object
+      additionalProperties: false
+      required: [status, database, pgvectorVersion, reason, message]
+      properties:
+        status:
+          const: error
+        database:
+          const: disconnected
+        pgvectorVersion:
+          type: 'null'
+        reason:
+          const: DATABASE_UNAVAILABLE
+        message:
+          const: Database unavailable
+    PgvectorMissing:
+      type: object
+      additionalProperties: false
+      required: [status, database, pgvectorVersion, reason, message]
+      properties:
+        status:
+          const: error
+        database:
+          const: connected
+        pgvectorVersion:
+          type: 'null'
+        reason:
+          const: PGVECTOR_MISSING
+        message:
+          const: pgvector extension is not installed
+    PgvectorUnsupported:
+      type: object
+      additionalProperties: false
+      required: [status, database, pgvectorVersion, reason, message]
+      properties:
+        status:
+          const: error
+        database:
+          const: connected
+        pgvectorVersion:
+          type: string
+          description: Valor instalado incompatível ou ilegível; nunca normalizado para a versão mínima.
+        reason:
+          const: PGVECTOR_UNSUPPORTED
+        message:
+          const: pgvector version is unsupported

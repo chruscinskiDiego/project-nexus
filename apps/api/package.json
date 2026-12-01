@@ -1,0 +1,45 @@
+{
+  "name": "@nexus/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test:unit": "npm run build:test && node --require reflect-metadata --test dist-test/test/unit/*.test.js",
+    "test:integration": "npm run build:test && node --require reflect-metadata --test --test-concurrency=1 dist-test/test/integration/*.test.js",
+    "prebuild": "npm run build -w @nexus/shared",
+    "prestart:dev": "npm run build -w @nexus/shared",
+    "predb:generate": "npm run build -w @nexus/shared",
+    "predb:migrate": "npm run build -w @nexus/shared",
+    "predb:studio": "npm run build -w @nexus/shared",
+    "pretest:unit": "npm run build -w @nexus/shared",
+    "pretest:integration": "npm run build -w @nexus/shared"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "@nestjs/config": "4.0.4",
+    "@nexus/shared": "*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "4.6.7",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.24",
+    "@nestjs/testing": "11.2.12",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.0.0",
+    "drizzle-kit": "0.31.11",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

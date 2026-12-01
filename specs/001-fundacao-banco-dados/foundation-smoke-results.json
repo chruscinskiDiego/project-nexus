@@ -1,0 +1,41 @@
+{
+  "startedAt": "2026-12-01T03:21:15.820Z",
+  "node": "v24.16.0",
+  "checks": [
+    {
+      "name": "prepare_build",
+      "status": "passed"
+    },
+    {
+      "name": "temporary_database",
+      "status": "passed"
+    },
+    {
+      "name": "health_before_restart",
+      "status": "passed"
+    },
+    {
+      "name": "health_during_outage",
+      "status": "passed"
+    },
+    {
+      "name": "recovery_and_volume_persistence",
+      "status": "passed"
+    },
+    {
+      "name": "real_pool_shutdown",
+      "status": "passed"
+    },
+    {
+      "name": "clean_install_build_and_tests",
+      "status": "passed"
+    },
+    {
+      "name": "clean_studio_start_stop",
+      "status": "passed"
+    }
+  ],
+  "status": "passed",
+  "pgvectorVersion": "0.8.7",
+  "finishedAt": "2026-12-01T03:21:45.227Z"
+}
