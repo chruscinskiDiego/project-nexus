@@ -19,13 +19,15 @@ export function createDatabasePool(connectionString: string): Pool {
   });
   const logger = new Logger('DatabaseModule');
   pool.on('error', () => logger.warn('Database pool connection lost'));
+
   return pool;
 }
 
 export const poolProvider: Provider<Pool> = {
   provide: PG_POOL,
   inject: [ConfigService],
-  useFactory: (config: ConfigService) => createDatabasePool(config.getOrThrow<string>('DATABASE_URL')),
+  useFactory: (config: ConfigService) =>
+    createDatabasePool(config.getOrThrow<string>('DATABASE_URL')),
 };
 export const databaseProvider: Provider<DrizzleDb> = {
   provide: DRIZZLE_DB,

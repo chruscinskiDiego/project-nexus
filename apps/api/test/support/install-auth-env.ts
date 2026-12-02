@@ -1,2 +1,2 @@
-import {installAuthEnv} from './auth-fixtures';
+import { installAuthEnv } from './auth-fixtures';
 installAuthEnv();

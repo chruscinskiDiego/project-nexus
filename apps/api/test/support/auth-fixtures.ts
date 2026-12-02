@@ -5,7 +5,13 @@ export const authEnv = {
   ALLOWED_EMAILS: 'owner@example.test,other@example.test',
   JWT_SECRET: 'synthetic-jwt-secret-with-more-than-32-characters',
 };
-export function installAuthEnv(): void { Object.assign(process.env, authEnv); }
+export function installAuthEnv(): void {
+  Object.assign(process.env, authEnv);
+}
+
 export const googleProfile = (email = 'owner@example.test', googleId = 'google-owner') => ({
-  googleId, email, name: 'Owner', avatarUrl: null,
+  googleId,
+  email,
+  name: 'Owner',
+  avatarUrl: null,
 });

@@ -10,6 +10,7 @@ export function loadRootEnv(filePath = rootEnvPath): void {
     loadEnvFile(filePath);
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+    // eslint-disable-next-line preserve-caught-error -- Raw environment errors may expose credentials.
     throw new Error('Unable to load environment configuration');
   }
 }

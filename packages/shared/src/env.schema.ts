@@ -1,12 +1,22 @@
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
-const databaseUrl = z.string().min(1).refine((value) => {
-  try {
-    const url = new URL(value);
-    return ['postgres:', 'postgresql:'].includes(url.protocol) && !!url.hostname && url.pathname.length > 1;
-  } catch { return false; }
-});
+const databaseUrl = z
+  .string()
+  .min(1)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+
+      return (
+        ['postgres:', 'postgresql:'].includes(url.protocol) &&
+        !!url.hostname &&
+        url.pathname.length > 1
+      );
+    } catch {
+      return false;
+    }
+  });
 
 const BaseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,9 +29,23 @@ const BaseEnvSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   GOOGLE_CALLBACK_URL: z.string().url(),
-  ALLOWED_EMAILS: z.string().transform(value => value.split(',').map(email => email.trim().toLowerCase())).pipe(z.array(z.string().email()).min(1)),
+  ALLOWED_EMAILS: z
+    .string()
+    .transform((value) => value.split(',').map((email) => email.trim().toLowerCase()))
+    .pipe(z.array(z.string().email()).min(1)),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default('7d').refine(value => { try { jwtDurationSeconds(value); return true; } catch { return false; } }),
+  JWT_EXPIRES_IN: z
+    .string()
+    .default('7d')
+    .refine((value) => {
+      try {
+        jwtDurationSeconds(value);
+
+        return true;
+      } catch {
+        return false;
+      }
+    }),
   WEB_APP_URL: z.string().url().optional(),
 });
 export const DatabaseEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true });
@@ -30,8 +54,12 @@ export const EnvSchema = BaseEnvSchema.superRefine((env, ctx) => {
   if (env.NODE_ENV !== 'production') return;
   for (const field of ['GOOGLE_CALLBACK_URL', 'WEB_APP_URL'] as const) {
     if (env[field]) {
-      try { if (new URL(env[field]).protocol !== 'https:') ctx.addIssue({code:'custom', path:[field], message:'HTTPS required'}); }
-      catch { /* The field URL validator already reports this issue. */ }
+      try {
+        if (new URL(env[field]).protocol !== 'https:')
+          ctx.addIssue({ code: 'custom', path: [field], message: 'HTTPS required' });
+      } catch {
+        /* The field URL validator already reports this issue. */
+      }
     }
   }
 });
@@ -43,8 +71,10 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
     const fields = [...new Set(result.error.issues.map((issue) => issue.path.join('.')))].sort();
     throw new Error(`Invalid environment configuration: ${fields.join(', ')}`);
   }
+
   return result.data;
 }
+
 export const parseEnvironment = (input: unknown) => parse(EnvSchema, input);
 export const parseDatabaseEnvironment = (input: unknown) => parse(DatabaseEnvSchema, input);
 
@@ -52,8 +82,14 @@ export const parseSeedEnvironment = (input: unknown) => parse(SeedEnvSchema, inp
 export function jwtDurationSeconds(value: string): number {
   const match = /^([1-9][0-9]*)([smhdw])$/.exec(value);
   if (!match) throw new Error('Invalid JWT_EXPIRES_IN');
-  const units: Record<string, number> = {s:1,m:60,h:3600,d:86400,w:604800};
+  const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
   const seconds = Number(match[1]) * units[match[2]];
-  if (!Number.isSafeInteger(seconds) || seconds <= 0 || !Number.isSafeInteger(Math.floor(Date.now()/1000)+seconds)) throw new Error('Invalid JWT_EXPIRES_IN');
+  if (
+    !Number.isSafeInteger(seconds) ||
+    seconds <= 0 ||
+    !Number.isSafeInteger(Math.floor(Date.now() / 1000) + seconds)
+  )
+    throw new Error('Invalid JWT_EXPIRES_IN');
+
   return seconds;
 }

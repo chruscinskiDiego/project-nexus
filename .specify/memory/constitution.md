@@ -1,20 +1,23 @@
 <!--
 Sync Impact Report — material temporário para revisão; remover antes do commit.
-Versão: scaffold sem versão → 1.0.0 (ratificação inicial).
-Princípios definidos em substituição aos placeholders:
-- PRINCIPLE_1_NAME → I. Armazenamento desacoplado da indexação
-- PRINCIPLE_2_NAME → II. Busca vetorial pura com pré-filtragem relacional
-- PRINCIPLE_3_NAME → III. Isolamento estrito por usuário e escopo
-- PRINCIPLE_4_NAME → IV. Idempotência e anti-loop por hash
-- PRINCIPLE_5_NAME → V. Tipagem ponta a ponta com Zod
-- Novo princípio: VI. Entrega incremental por camadas de dependência
-Seções preenchidas/adicionadas:
-- Propósito, fronteiras e restrições técnicas
-- Fluxo SDD, critérios de qualidade e roadmap
-- Governance: emendas, versionamento e revisão de conformidade
-Seções removidas: nenhuma seção normativa; apenas exemplos do scaffold.
+Versão: 1.0.0 → 1.1.0 (MINOR: novo princípio e ampliação dos gates de qualidade).
+Princípios adicionados:
+- VII. Formatação e lint centralizados e verificáveis
+Princípios I–VI: preservados, sem renomeação ou mudança de significado.
+Seções adicionadas:
+- Gates de estilo no ciclo SDD
+- Registro de emendas
+Seções ampliadas:
+- Stack tecnológica obrigatória: ferramentas de lint e formatação da raiz
+- Definition of Done: lint sem erros/warnings e formatação aprovada
+- Governance: conformidade de estilo nas revisões
+Seções removidas: nenhuma.
+Motivação/aprovação: solicitação expressa do responsável em 2026-12-02 para que as
+próximas specs sigam o padrão de ESLint/Prettier já adotado na raiz.
+Impacto: planos, tarefas e validações das próximas specs devem incluir os gates;
+nenhuma migration, alteração funcional ou reabertura de aceites anteriores é necessária.
 Templates e comandos dependentes: inalterados; consultam a constituição em runtime.
-TODOs ou placeholders adiados: nenhum.
+TODOs, placeholders ou intenções não relacionadas à governança: nenhum.
 -->
 
 # Nexus Constitution
@@ -69,6 +72,31 @@ expressamente parte da fundação; isso NÃO autoriza antecipar os comportamento
 posteriores. O marco prioritário DEVE ser o servidor MCP funcional conectado ao harness,
 concluído na Spec 05, antes da automação por eventos e da interface web.
 
+### VII. Formatação e lint centralizados e verificáveis
+
+Todo código novo ou modificado em `apps/api`, `apps/web`, `packages` e scripts do projeto
+DEVE seguir as configurações compartilhadas da raiz: `eslint.config.mjs`, `.prettierrc`
+e `.prettierignore`. Essas configurações DEVEM ser a fonte única das regras; configurações
+por workspace NÃO DEVEM introduzir padrões divergentes. Os perfis de ambiente DEVEM
+respeitar Node.js no backend e nos scripts, e navegador/JSX/TSX no frontend.
+
+O padrão de formatação DEVE preservar indentação de dois espaços, ponto e vírgula,
+preferência por aspas simples, vírgulas finais onde suportadas e largura configurada de
+100 caracteres, conforme `.prettierrc`. As regras de espaçamento e linhas em branco
+DEVEM seguir o ESLint da raiz e permanecer compatíveis com o Prettier.
+
+Antes de concluir uma spec, `npm run lint` e `npm run format:check`, executados na raiz,
+DEVEM terminar com código de saída zero. O lint NÃO DEVE admitir erros nem warnings.
+Arquivos de build, dependências, cobertura, arquivos sensíveis e histórico gerado do
+Drizzle DEVEM respeitar as exclusões das ferramentas; fontes autorais NÃO DEVEM ser
+excluídas apenas para ocultar falhas. Exceções locais de lint DEVEM ter justificativa
+explícita junto à regra afetada, preservando requisitos de segurança e comportamento.
+
+Ajustes de estilo DEVEM preservar a lógica da aplicação. Qualquer correção funcional
+necessária DEVE ser identificada nas tarefas e nas evidências, com validação apropriada.
+A centralização evita divergências entre workspaces e torna o padrão verificável por
+qualquer pessoa que execute os comandos da raiz.
+
 ## Propósito, fronteiras e restrições técnicas
 
 ### Propósito e fronteiras do sistema
@@ -94,6 +122,7 @@ contínuo sobre projetos, registros diários e arquivos de referência, classifi
 | --- | --- |
 | Monorepo | npm Workspaces em `apps/*` e `packages/*`. Turborepo somente na Spec 07, se necessário. |
 | Linguagem e runtime | TypeScript estrito e Node.js; compilação sem erros ou warnings de tipagem. |
+| Qualidade de código | ESLint e Prettier centralizados na raiz; perfis Node.js e navegador; `npm run lint` e `npm run format:check` obrigatoriamente aprovados. |
 | API e MCP | NestJS com `@nestjs/platform-express`; transporte MCP Streamable HTTP; `DatabaseModule` global com encerramento limpo via `OnApplicationShutdown`. |
 | Banco de dados | PostgreSQL 17 e pgvector 0.8+; imagem local obrigatória `pgvector/pgvector:pg17`, com suporte a `hnsw.iterative_scan`. |
 | ORM e migrations | Drizzle ORM com `drizzle-orm`, `drizzle-kit` e `pg`; Prisma e TypeORM proibidos; primeira migration DEVE garantir `CREATE EXTENSION IF NOT EXISTS vector;`. |
@@ -177,6 +206,31 @@ todos os critérios:
    CLI/seed do primeiro usuário e token na Spec 02 e disparo manual de ingestão na Spec 04.
 5. **Build limpo:** o build TypeScript dos workspaces afetados DEVE terminar sem erros ou
    warnings de tipagem.
+6. **Lint limpo:** `npm run lint` na raiz DEVE terminar com código zero, sem erros ou
+   warnings e sem exceções não justificadas para o código do escopo da ferramenta.
+7. **Formatação consistente:** `npm run format:check` na raiz DEVE terminar com código
+   zero; o código DEVE aderir às configurações compartilhadas previstas no princípio VII.
+   Os resultados de lint e formatação DEVEM constar nas evidências de validação da spec.
+
+### Gates de estilo no ciclo SDD
+
+As próximas specs que introduzam ou alterem código DEVEM incorporar o princípio VII aos
+critérios de qualidade, independentemente de o pedido da funcionalidade repetir esse padrão.
+
+- **Planejamento:** o Constitution Check DEVE verificar o uso das configurações da raiz,
+  o ambiente de cada workspace e a compatibilidade das ferramentas com os novos arquivos.
+- **Tarefas:** a lista DEVE prever aplicação do padrão e execução dos dois checks antes
+  do aceite final, incluindo os arquivos de API, web, pacotes e scripts afetados.
+- **Implementação:** DEVEM ser usados `npm run format` e `npm run lint:fix` quando houver
+  correções de estilo. As duas verificações DEVEM ser repetidas após as correções até
+  aprovarem juntas; autofix isolado NÃO DEVE ser tratado como evidência de conformidade.
+- **Validação e revisão:** `npm run lint` e `npm run format:check` DEVEM ser executados
+  na raiz e seus resultados registrados junto aos builds e testes aplicáveis. A spec
+  NÃO DEVE ser marcada como concluída enquanto qualquer um desses gates falhar.
+
+A obrigação vale para as próximas entregas e alterações de código. Aceites de specs
+anteriores NÃO DEVEM ser reabertos apenas pela adoção desta emenda. Mudanças futuras no
+padrão DEVEM seguir a governança da constituição e manter as configurações coerentes.
 
 ### Ordem oficial das especificações
 
@@ -209,8 +263,16 @@ semântica. A data de ratificação original DEVE ser preservada; cada emenda DE
 a versão e a data de última alteração em formato ISO `YYYY-MM-DD`.
 
 Specs, planos, tarefas e revisões de código DEVEM verificar aderência a esta constituição,
-incluindo isolamento, contratos, escopo da etapa e Definition of Done. Divergências DEVEM
-ser corrigidas ou tratadas por emenda aprovada antes da conclusão da spec. Templates e
-comandos dependentes DEVEM consultar a constituição vigente em runtime.
+incluindo isolamento, contratos, escopo da etapa, formatação/lint e Definition of Done.
+Divergências DEVEM ser corrigidas ou tratadas por emenda aprovada antes da conclusão
+da spec. Templates e comandos dependentes DEVEM consultar a constituição vigente em runtime.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+### Registro de emendas
+
+- **1.1.0 — 2026-12-02:** a pedido do responsável pelo projeto, formaliza o padrão de
+  ESLint/Prettier já adotado na raiz como princípio VII e adiciona os gates de lint e
+  formatação ao fluxo SDD e à Definition of Done. Impacta o planejamento, as tarefas e
+  as evidências das próximas specs. Não exige migration nem alteração de comportamento
+  da aplicação. A ratificação original e os princípios I–VI são preservados.
+
+**Version**: 1.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-02

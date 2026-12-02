@@ -1,10 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": [
-    "test",
-    "dist",
-    "dist-test",
-    "node_modules",
-    "drizzle.config.ts"
-  ]
+  "exclude": ["test", "dist", "dist-test", "node_modules", "drizzle.config.ts"]
 }

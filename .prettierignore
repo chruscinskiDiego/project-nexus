@@ -1,0 +1,12 @@
+**/node_modules/
+**/dist/
+**/dist-test/
+**/build/
+**/coverage/
+**/.vite/
+**/drizzle/
+.env*
+package-lock.json
+.agents/
+.specify/
+specs/

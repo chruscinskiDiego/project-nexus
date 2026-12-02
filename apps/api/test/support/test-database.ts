@@ -23,6 +23,7 @@ export async function createTestDatabase(administrativeUrl: string) {
     await Promise.all([pool.end(), admin.end()]);
     throw error;
   }
+
   return {
     name,
     url: target.href,

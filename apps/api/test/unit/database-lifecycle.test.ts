@@ -20,7 +20,10 @@ test('global DI is resolvable without connecting; app.close ends the single pool
       assert.strictEqual(app.get(PG_POOL), pool);
       assert.strictEqual(app.get(DRIZZLE_DB), app.get(DRIZZLE_DB));
       assert.equal(pool.totalCount, 0);
-    } finally { await app.close(); }
+    } finally {
+      await app.close();
+    }
+
     await assert.rejects(pool.query('SELECT 1'), /Cannot use a pool after calling end/);
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;
@@ -32,10 +35,20 @@ test('shutdown waits for the asynchronous pool end operation', async () => {
   let finish!: () => void;
   let calls = 0;
   let completed = false;
-  const pending = new Promise<void>(resolve => { finish = resolve; });
-  const pool = { end: () => { calls++; return pending; } } as unknown as Pool;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const pool = {
+    end: () => {
+      calls++;
+
+      return pending;
+    },
+  } as unknown as Pool;
   const module = new DatabaseModule(pool);
-  const shutdown = module.onApplicationShutdown().then(() => { completed = true; });
+  const shutdown = module.onApplicationShutdown().then(() => {
+    completed = true;
+  });
   await Promise.resolve();
   assert.equal(calls, 1);
   assert.equal(completed, false);

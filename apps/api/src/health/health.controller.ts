@@ -11,6 +11,7 @@ export class HealthController {
   async getHealth(): Promise<HealthResponse> {
     const result = await this.health.check();
     if (result.status === 'error') throw new ServiceUnavailableException(result);
+
     return result;
   }
 }

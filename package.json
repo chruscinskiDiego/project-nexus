@@ -15,6 +15,19 @@
     "build:api": "npm run build -w @nexus/api",
     "db:generate": "npm run db:generate -w @nexus/api",
     "db:migrate": "npm run db:migrate -w @nexus/api",
-    "db:studio": "npm run db:studio -w @nexus/api"
+    "db:studio": "npm run db:studio -w @nexus/api",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
+    "format": "prettier --write apps packages scripts \"*.{js,mjs,cjs,json}\" .prettierrc",
+    "format:check": "prettier --check apps packages scripts \"*.{js,mjs,cjs,json}\" .prettierrc"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "17.15.0",
+    "prettier": "^3.10.1",
+    "typescript-eslint": "^8.74.0"
   }
 }
