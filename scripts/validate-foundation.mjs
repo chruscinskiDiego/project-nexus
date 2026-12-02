@@ -15,6 +15,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const reportFile = join(root, 'specs/001-fundacao-banco-dados/foundation-smoke-results.json');
 const report = { startedAt: new Date().toISOString(), node: process.version, checks: [], status: 'running' };
 const require = createRequire(import.meta.url);
+// Synthetic auth configuration: health probes never perform an OAuth exchange.
+Object.assign(process.env,{GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',GOOGLE_CALLBACK_URL:'https://nexus.example.test/auth/google/callback',ALLOWED_EMAILS:'owner@example.test',JWT_SECRET:'synthetic-jwt-secret-with-more-than-32-characters'});
 
 if (process.argv.includes('--help')) {
   console.log('Usage: node scripts/validate-foundation.mjs');

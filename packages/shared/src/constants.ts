@@ -6,4 +6,4 @@ export const MCP_PERMISSIONS = ['read', 'write'] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 export type LinkType = (typeof LINK_TYPES)[number];
-export type McpPermission = (typeof MCP_PERMISSIONS)[number];
+export type { McpPermission } from './schemas/mcp-token.schema';

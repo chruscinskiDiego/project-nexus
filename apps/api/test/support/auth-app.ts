@@ -1,0 +1,16 @@
+import './install-auth-env';
+import {Test} from '@nestjs/testing';
+import {JwtService} from '@nestjs/jwt';
+import {AppModule} from '../../src/app.module';
+import {PG_POOL,createDatabasePool} from '../../src/database/database.provider';
+import {configureHttp} from '../../src/configure-http';
+export async function createAuthApp(databaseUrl:string) {
+ const pool=createDatabasePool(databaseUrl);
+ const module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PG_POOL).useValue(pool).compile();
+ const app=module.createNestApplication({logger:false});configureHttp(app);await app.listen(0,'127.0.0.1');
+ const url=await app.getUrl();
+ return {app,pool,url,jwt:app.get(JwtService),request:(path:string,token?:string,init:RequestInit={})=>{
+  const headers=new Headers(init.headers);if(token)headers.set('Authorization',`Bearer ${token}`);
+  return fetch(url+path,{...init,headers,redirect:'manual'});
+ }};
+}

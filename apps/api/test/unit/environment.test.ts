@@ -4,8 +4,12 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { EnvSchema, parseEnvironment, parseDatabaseEnvironment } from '@nexus/shared';
+import { EnvSchema as RawEnvSchema, parseEnvironment as rawParseEnvironment, parseDatabaseEnvironment } from '@nexus/shared';
 import { repositoryRoot, rootEnvPath } from '@nexus/shared/node';
+
+import {authEnv} from '../support/auth-fixtures';
+const parseEnvironment=(input:Record<string,unknown>)=>rawParseEnvironment({...authEnv,...input});
+const EnvSchema={safeParse:(input:Record<string,unknown>)=>RawEnvSchema.safeParse({...authEnv,...input})};
 
 const url = 'postgresql://nexus:private-password@localhost:5432/nexus';
 

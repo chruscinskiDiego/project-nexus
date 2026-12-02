@@ -1,0 +1,768 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nexus — Spec 02: Auth, Usuários & Tokens MCP",
+    "version": "0.1.0",
+    "description": "Contrato da implementação Spec 02. Validação automatizada aprovada; roteiro manual com Google real confirmado pelo usuário em 2026-12-02. Dois esquemas de credencial exclusivos por operação, nunca uma lista de alternativas JWT/MCP. Allowlist recusada: 403 Email not allowed; inativo no login: 403 User is inactive. MCP formato inválido: 401 Invalid MCP token; desconhecido/inativo/revogado/escopo inválido: 401 Invalid or revoked MCP token; expirado após correspondência ativa: 401 MCP token expired. Identidade conflitante: 409 Identity conflict. Dependência indisponível: 503 Service unavailable. Respostas sensíveis não são cacheáveis."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Desenvolvimento; produção usa HTTPS."
+    }
+  ],
+  "paths": {
+    "/auth/google": {
+      "get": {
+        "operationId": "startGoogleLogin",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Inicia login e cookie assinado de estado válido por 10 min, HttpOnly, SameSite=Lax, host-only e Secure em HTTPS. session:false; callback exige vínculo ao navegador. WEB_APP_URL ausente implica retorno JSON mesmo com pedido web.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "redirect",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web"
+              ]
+            },
+            "description": "Ausente = JSON. Valor desconhecido = 400; modo preservado no estado do fluxo."
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirecionamento ao consentimento Google (email/profile).",
+            "headers": {
+              "Location": {
+                "description": "Destino fixo do fluxo; nunca aceitar URL arbitrária do cliente.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Cookie nexus_oauth assinado, sem credencial administrativa."
+              },
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/google/callback": {
+      "get": {
+        "operationId": "completeGoogleLogin",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Valida cookie e state antes de trocar code; cancela com 401 se error/callback inválido. Depois valida perfil com e-mail verificado, allowlist e identidade. Cookie é limpo no retorno. Query redirect/returnTo não decide o destino. Não persistir tokens Google.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obrigatório no caminho de sucesso; único."
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obrigatório no sucesso; deve coincidir com nonce do cookie assinado."
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Erro/cancelamento do provedor leva a401 sem mutação."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Login JSON padrão ou fallback sem WEB_APP_URL.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Modo web validado: URL base WEB_APP_URL acrescida de /auth/callback, preservando prefixo de caminho e normalizando barra final, com token na query. Query/hash prévios da base são descartados. Não cria página web.",
+            "headers": {
+              "Location": {
+                "description": "Destino fixo do fluxo; nunca aceitar URL arbitrária do cliente.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "WebJwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-tokens": {
+      "post": {
+        "operationId": "createMcpToken",
+        "tags": [
+          "MCP Tokens"
+        ],
+        "security": [
+          {
+            "WebJwt": []
+          }
+        ],
+        "description": "Proprietário obtido exclusivamente de usuário JWT ativo. A resposta é o único retorno do segredo completo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMcpTokenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateMcpTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMcpTokens",
+        "tags": [
+          "MCP Tokens"
+        ],
+        "security": [
+          {
+            "WebJwt": []
+          }
+        ],
+        "description": "Somente tokens próprios, incluindo revogados e expirados; createdAt DESC. Projeção não seleciona hash.",
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/McpTokenSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp-tokens/{id}": {
+      "delete": {
+        "operationId": "revokeMcpToken",
+        "tags": [
+          "MCP Tokens"
+        ],
+        "security": [
+          {
+            "WebJwt": []
+          }
+        ],
+        "description": "Update lógico por id AND userId. Próprio já revogado confirma sucesso. Inexistente e alheio têm mesmo 404. Preserva auditorias.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/mcp/whoami": {
+      "get": {
+        "operationId": "getMcpIdentity",
+        "tags": [
+          "MCP Auth"
+        ],
+        "security": [
+          {
+            "McpBearer": []
+          }
+        ],
+        "description": "Token e usuário ativos, hash correspondente, prazo futuro/nulo e escopo válido. Contexto não usa body/query. Último uso é atualizado assincronamente; falha exclusiva no update não muda 200.",
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "headers": {
+              "Cache-Control": {
+                "description": "Respostas sensíveis usam no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAuthContext"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "WebJwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Somente JWT HS256 de sessão administrativa; assinatura/prazo e usuário ativo atuais."
+      },
+      "McpBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "nxs_live_<64 lowercase hex>",
+        "description": "Somente Bearer MCP de 73 caracteres; nunca aceita JWT."
+      }
+    },
+    "schemas": {
+      "McpPermission": {
+        "type": "string",
+        "enum": [
+          "read",
+          "write"
+        ]
+      },
+      "AuthenticatedUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avatarUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastLoginAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "avatarUrl",
+          "lastLoginAt"
+        ],
+        "additionalProperties": false
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthenticatedUser"
+          }
+        },
+        "required": [
+          "accessToken",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "CreateMcpTokenInput": {
+        "type": "object",
+        "description": "Fonte normativa de validação: createMcpTokenSchema em shared. Trim precede limites; campos desconhecidos são removidos e nunca definem proprietário.",
+        "required": [
+          "name",
+          "allowedEnvironments"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Aplicar trim; comprimento resultante entre 2 e 80 inclusive."
+          },
+          "allowedEnvironments": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "description": "Trim, minúsculas e remoção de duplicatas preservando ordem; rejeitar item vazio após trim."
+          },
+          "permissions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/McpPermission"
+            },
+            "default": [
+              "read",
+              "write"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC; omitido/null = sem prazo. Data passada sintaticamente válida é aceita, mas não autentica."
+          }
+        }
+      },
+      "McpTokenSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tokenPrefix": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 15
+          },
+          "allowedEnvironments": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ambientes canônicos em minúsculas, sem espaços nas extremidades."
+          },
+          "permissions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/McpPermission"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tokenPrefix",
+          "allowedEnvironments",
+          "permissions",
+          "isActive",
+          "expiresAt",
+          "lastUsedAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "CreateMcpTokenResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tokenPrefix": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 15
+          },
+          "allowedEnvironments": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ambientes canônicos em minúsculas, sem espaços nas extremidades."
+          },
+          "permissions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/McpPermission"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plainTextToken": {
+            "type": "string",
+            "minLength": 73,
+            "maxLength": 73,
+            "pattern": "^nxs_live_[0-9a-f]{64}$",
+            "description": "Entregue uma única vez. Nunca persistir nem registrar em logs."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tokenPrefix",
+          "allowedEnvironments",
+          "permissions",
+          "isActive",
+          "expiresAt",
+          "lastUsedAt",
+          "createdAt",
+          "plainTextToken"
+        ],
+        "additionalProperties": false
+      },
+      "McpAuthContext": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tokenId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "allowedEnvironments": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ambientes canônicos em minúsculas, sem espaços nas extremidades."
+          },
+          "permissions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/McpPermission"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "tokenId",
+          "allowedEnvironments",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "RevokeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revoked": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "revoked"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "description": "Formato Nest com diagnóstico seguro; nunca incluir tokens, hashes, cookies, código OAuth, SQL ou credenciais."
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Falha conforme o código HTTP e as mensagens contratadas. 404 alheio/inexistente é indistinguível; erro bruto não é exposto.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

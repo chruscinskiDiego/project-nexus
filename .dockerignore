@@ -8,3 +8,5 @@ Dockerfile*
 coverage/
 **/dist/
 **/dist-test/
+**/build/
+.DS_Store

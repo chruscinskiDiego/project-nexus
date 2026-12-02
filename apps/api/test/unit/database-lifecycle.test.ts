@@ -1,3 +1,4 @@
+import '../support/install-auth-env';
 import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-01T19:53:13.526Z",
+  "node": "v24.22.3",
+  "status": "passed",
+  "results": [
+    {
+      "command": "npm ci",
+      "code": 0,
+      "checks": []
+    },
+    {
+      "command": "npm run build -w packages/shared",
+      "code": 0,
+      "checks": []
+    },
+    {
+      "command": "npm run build -w apps/api",
+      "code": 0,
+      "checks": []
+    },
+    {
+      "command": "npm run test:unit -w apps/api",
+      "code": 0,
+      "checks": [
+        "tests 22",
+        "pass 22",
+        "fail 0"
+      ]
+    },
+    {
+      "command": "npm run test:integration -w apps/api",
+      "code": 0,
+      "checks": [
+        "tests 13",
+        "pass 13",
+        "fail 0"
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ const databaseUrl = z.string().min(1).refine((value) => {
   } catch { return false; }
 });
 
-export const EnvSchema = z.object({
+const BaseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: port.default(3000),
   POSTGRES_USER: z.string().min(1).default('nexus'),
@@ -16,8 +16,25 @@ export const EnvSchema = z.object({
   POSTGRES_DB: z.string().min(1).default('nexus'),
   POSTGRES_PORT: port.default(5432),
   DATABASE_URL: databaseUrl,
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
+  GOOGLE_CALLBACK_URL: z.string().url(),
+  ALLOWED_EMAILS: z.string().transform(value => value.split(',').map(email => email.trim().toLowerCase())).pipe(z.array(z.string().email()).min(1)),
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().default('7d').refine(value => { try { jwtDurationSeconds(value); return true; } catch { return false; } }),
+  WEB_APP_URL: z.string().url().optional(),
 });
-export const DatabaseEnvSchema = EnvSchema.pick({ DATABASE_URL: true });
+export const DatabaseEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true });
+export const SeedEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true, ALLOWED_EMAILS: true });
+export const EnvSchema = BaseEnvSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  for (const field of ['GOOGLE_CALLBACK_URL', 'WEB_APP_URL'] as const) {
+    if (env[field]) {
+      try { if (new URL(env[field]).protocol !== 'https:') ctx.addIssue({code:'custom', path:[field], message:'HTTPS required'}); }
+      catch { /* The field URL validator already reports this issue. */ }
+    }
+  }
+});
 export type Environment = z.infer<typeof EnvSchema>;
 
 function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
@@ -30,3 +47,13 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 }
 export const parseEnvironment = (input: unknown) => parse(EnvSchema, input);
 export const parseDatabaseEnvironment = (input: unknown) => parse(DatabaseEnvSchema, input);
+
+export const parseSeedEnvironment = (input: unknown) => parse(SeedEnvSchema, input);
+export function jwtDurationSeconds(value: string): number {
+  const match = /^([1-9][0-9]*)([smhdw])$/.exec(value);
+  if (!match) throw new Error('Invalid JWT_EXPIRES_IN');
+  const units: Record<string, number> = {s:1,m:60,h:3600,d:86400,w:604800};
+  const seconds = Number(match[1]) * units[match[2]];
+  if (!Number.isSafeInteger(seconds) || seconds <= 0 || !Number.isSafeInteger(Math.floor(Date.now()/1000)+seconds)) throw new Error('Invalid JWT_EXPIRES_IN');
+  return seconds;
+}
