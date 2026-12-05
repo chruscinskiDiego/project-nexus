@@ -1,4 +1,6 @@
+import { storageEnv } from './storage-fixtures';
 export const authEnv = {
+  ...storageEnv,
   GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'synthetic-google-secret',
   GOOGLE_CALLBACK_URL: 'https://nexus.example.test/auth/google/callback',

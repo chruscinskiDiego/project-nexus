@@ -1,0 +1,227 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nexus Storage Diagnostic",
+    "version": "1.0.0",
+    "description": "Contrato da Spec 003. Consulta administrativa isolada pelo usuário autenticado; sem endpoints públicos de escrita ou assinatura."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ],
+  "paths": {
+    "/storage/objects": {
+      "get": {
+        "operationId": "listStorageObjects",
+        "summary": "Lista objetos elegíveis do usuário administrativo autenticado",
+        "description": "JwtAuthGuard exclusivo. Proprietário vem de CurrentUser.id. Tokens MCP não autenticam. Percorre todas as páginas, filtra ocultos/temporários/conflitos/pastas e retorna array completo; lista vazia é válida. Prefix é textual e relativo ao UUID. Nenhum parâmetro userId altera identidade.",
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prefix",
+            "in": "query",
+            "required": false,
+            "description": "Prefixo textual relativo. Vazio significa raiz do usuário; normalizar barras e recusar segmento .. antes de I/O. Apenas string escalar.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "profissional"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumos somente de objetos do usuário; sem conteúdo ou URLs assinadas.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageObjectSummary"
+                  }
+                },
+                "examples": {
+                  "empty": {
+                    "value": []
+                  },
+                  "note": {
+                    "value": [
+                      {
+                        "r2Key": "11111111-1111-4111-8111-111111111111/profissional/projetos/nexus/arquitetura.md",
+                        "relativePath": "profissional/projetos/nexus/arquitetura.md",
+                        "size": 128,
+                        "etag": "\"opaque-etag\"",
+                        "lastModified": "2026-12-02T12:00:00.000Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Prefixo inválido, array/objeto em vez de string ou traversal; nenhum comando R2 enviado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão administrativa ausente, inválida, expirada, usuário inexistente/inativo ou token MCP. Nenhum acesso R2.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage indisponível, credenciais R2 recusadas, bucket inexistente ou resposta inválida. Sem resposta bruta/segredos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "adminBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Sessão administrativa da Spec 02, validada por JwtAuthGuard e usuário ativo."
+      }
+    },
+    "schemas": {
+      "StorageObjectSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "r2Key",
+          "relativePath",
+          "size",
+          "etag",
+          "lastModified"
+        ],
+        "properties": {
+          "r2Key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "UUID do usuário autenticado seguido de / e caminho."
+          },
+          "relativePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "etag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastModified": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "StorageError": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              400,
+              503
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "INVALID_STORAGE_KEY",
+              "STORAGE_UNAVAILABLE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
+                  }
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "AuthError": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "const": 401
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}

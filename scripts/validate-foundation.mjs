@@ -22,6 +22,11 @@ const report = {
 const require = createRequire(import.meta.url);
 // Synthetic auth configuration: health probes never perform an OAuth exchange.
 Object.assign(process.env, {
+  R2_ACCOUNT_ID: 'synthetic-account',
+  R2_ACCESS_KEY_ID: 'synthetic-access',
+  R2_SECRET_ACCESS_KEY: 'synthetic-secret',
+  R2_BUCKET_NAME: 'synthetic-vault',
+  R2_ENDPOINT: 'https://synthetic-account.r2.cloudflarestorage.com',
   GOOGLE_CLIENT_ID: 'test-client',
   GOOGLE_CLIENT_SECRET: 'test-secret',
   GOOGLE_CALLBACK_URL: 'https://nexus.example.test/auth/google/callback',

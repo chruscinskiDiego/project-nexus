@@ -1,23 +1,14 @@
 <!--
 Sync Impact Report — material temporário para revisão; remover antes do commit.
-Versão: 1.0.0 → 1.1.0 (MINOR: novo princípio e ampliação dos gates de qualidade).
-Princípios adicionados:
-- VII. Formatação e lint centralizados e verificáveis
-Princípios I–VI: preservados, sem renomeação ou mudança de significado.
-Seções adicionadas:
-- Gates de estilo no ciclo SDD
-- Registro de emendas
-Seções ampliadas:
-- Stack tecnológica obrigatória: ferramentas de lint e formatação da raiz
-- Definition of Done: lint sem erros/warnings e formatação aprovada
-- Governance: conformidade de estilo nas revisões
-Seções removidas: nenhuma.
-Motivação/aprovação: solicitação expressa do responsável em 2026-12-02 para que as
-próximas specs sigam o padrão de ESLint/Prettier já adotado na raiz.
-Impacto: planos, tarefas e validações das próximas specs devem incluir os gates;
-nenhuma migration, alteração funcional ou reabertura de aceites anteriores é necessária.
-Templates e comandos dependentes: inalterados; consultam a constituição em runtime.
-TODOs, placeholders ou intenções não relacionadas à governança: nenhum.
+Versão: 1.2.0 → 1.3.0 (MINOR: pasta organizadora opcional do cofre).
+Motivação: o responsável definiu Notas - Project Nexus/ como árvore local participante
+em 2026-12-05. Formalização do ajuste solicitado durante a configuração e o aceite.
+Princípios I–VII: preservados. Ampliada somente a convenção de caminhos para distinguir
+raiz física e interpretação lógica. UUID, fronteira exata, Zod e hash permanecem.
+Impacto: FR-027/T056, parser/geradores, configuração compartilhada, smoke e documentação.
+Sem migration, movimentação de objetos ou reabertura das Specs 01–02. A Spec 04 reutiliza
+o parser configurado, mantendo ingestão/IA/persistência fora da Spec 03.
+Templates e comandos: inalterados. Nenhum TODO de governança.
 -->
 
 # Nexus Constitution
@@ -71,6 +62,12 @@ ao escopo previsto para ela. A criação das seis tabelas centrais e do HNSW na 
 expressamente parte da fundação; isso NÃO autoriza antecipar os comportamentos das specs
 posteriores. O marco prioritário DEVE ser o servidor MCP funcional conectado ao harness,
 concluído na Spec 05, antes da automação por eventos e da interface web.
+
+A Spec 03 DEVE entregar o contrato de notas, a inferência de metadados por caminho,
+o parser/serializer local de Markdown e frontmatter, o hash de conteúdo e a verificação
+isolada do storage. A Spec 04 DEVE reutilizar esses contratos e utilitários ao implementar
+chunking, embeddings e persistência indexada; essas operações NÃO DEVEM ser antecipadas
+pela Spec 03. A divisão formaliza os pré-requisitos do pipeline sem inverter o roadmap.
 
 ### VII. Formatação e lint centralizados e verificáveis
 
@@ -172,7 +169,27 @@ similaridade de cosseno e limitados ao Top 10.
 
 ### Contratos de ingestão, storage e IA
 
-- **Chaves no R2:** DEVEM seguir `{user_id}/{environment}/{project}/...`.
+- **Chaves no R2:** DEVEM seguir `{user_id}/{relativePath}`, com UUID válido e prefixo
+  exato do proprietário conferido antes de qualquer acesso; traversal por segmento `..`
+  DEVE ser rejeitado. `relativePath` DEVE preservar a organização física do cofre Obsidian,
+  sem exigir um diretório de projeto em toda chave. A convenção física para organização
+  por pastas de projeto DEVE ser `{environment}/projetos/{project}/...`, com o alias
+  `projects` permitido. O gerador de caminhos de diário DEVE usar
+  `{environment}/diario/{year}/{date}.md`; a inferência DEVE reconhecer também `daily`.
+  Outras notas podem usar `{environment}/estudos/...` e outras pastas sem projeto, com
+  inferência inicial de `project = null`. Valores explícitos válidos de frontmatter DEVEM
+  prevalecer sobre a inferência, inclusive para projeto, tipo e data em outros caminhos
+  válidos, sem exigir movimentação do arquivo.
+  `_anexos/...` DEVE ser permitido sob a raiz do usuário e ter ambiente inferido `shared`.
+  Uma nota Markdown diretamente na raiz do usuário DEVE exigir ambiente explícito válido.
+  A inferência e os overrides válidos de frontmatter NÃO DEVEM mudar a chave física nem
+  conceder acesso a outro proprietário. O diretório remoto do plugin NÃO DEVE substituir
+  a validação do prefixo feita pelo backend.
+  Uma pasta organizadora opcional do cofre PODE anteceder essa árvore, mediante
+  configuração explícita e validada. Nesse caso, a inferência DEVE remover somente
+  esse prefixo exato de diretórios da interpretação lógica, preservando a chave física,
+  o UUID e o hash. O gerador de caminhos DEVE recolocar o prefixo configurado. A seleção
+  local de arquivos no plugin DEVE ser independente do diretório remoto por UUID.
 - **Frontmatter YAML:** toda nota Markdown DEVE suportar `environment`, `project`, `type`
   e `date`, validados por schema Zod. Os valores de `type` DEVEM ser `daily-log`,
   `architecture`, `meeting`, `snippet`, `reference` ou `note`. `type` e `date` correspondem
@@ -203,7 +220,8 @@ todos os critérios:
    `drizzle-kit generate` e aplicada de forma limpa por `drizzle-kit migrate` em banco zerado.
 4. **Verificabilidade isolada:** cada camada DEVE oferecer um meio independente de teste
    antes da integração final, incluindo `GET /health` com validação de pgvector na Spec 01,
-   CLI/seed do primeiro usuário e token na Spec 02 e disparo manual de ingestão na Spec 04.
+   CLI/seed do primeiro usuário e token na Spec 02, parser local, smoke CLI e diagnóstico
+   autenticado de storage na Spec 03 e disparo manual de ingestão na Spec 04.
 5. **Build limpo:** o build TypeScript dos workspaces afetados DEVE terminar sem erros ou
    warnings de tipagem.
 6. **Lint limpo:** `npm run lint` na raiz DEVE terminar com código zero, sem erros ou
@@ -238,8 +256,8 @@ padrão DEVEM seguir a governança da constituição e manter as configurações
 | --- | --- | --- |
 | 01 | Fundação & Banco de Dados | Monorepo npm Workspaces, Docker Compose com `pgvector/pgvector:pg17`, Drizzle ORM, migrations das seis tabelas e HNSW, `DatabaseModule` global e `GET /health`. |
 | 02 | Auth, Usuários & Tokens MCP | Google OAuth e `ALLOWED_EMAILS`, geração e revogação de `mcp_tokens`, `JwtAuthGuard`, `McpTokenGuard` e script CLI/seed do primeiro usuário e token. |
-| 03 | Storage R2 & Contrato de Notas | `StorageModule` com `@aws-sdk/client-s3`, convenção de paths no R2, schema Zod do frontmatter YAML e sync inicial do Obsidian via Remotely Save. |
-| 04 | Pipeline de Ingestão — Genkit | Parser Markdown/frontmatter, chunking por cabeçalhos, diff incremental por `content_hash` e `chunk_hash`, embeddings, upsert transacional e gatilho manual de depuração. |
+| 03 | Storage R2 & Contrato de Notas | `StorageModule` com `@aws-sdk/client-s3`, isolamento por UUID, convenção de paths Obsidian, schemas Zod, parser/serializer local Markdown/frontmatter, inferência, SHA-256, smoke CLI, diagnóstico autenticado e sync inicial via Remotely Save. |
+| 04 | Pipeline de Ingestão — Genkit | Reuso do parser e dos contratos da Spec 03, chunking por cabeçalhos, diff incremental por `content_hash` e `chunk_hash`, embeddings, upsert transacional e gatilho manual de depuração. |
 | 05 | Servidor MCP & Tools Core | Transporte Streamable HTTP, auditoria em `mcp_audit_logs` e tools `search_memory`, `log_work` e `list_projects`. Marco do MVP utilizável conectado ao harness. |
 | 06 | Sync Event-Driven & Debounce | R2 Event Notification / Worker para `POST /webhooks/ingest`, fila de debounce de 30–60 segundos e trava anti-loop por `content_hash`. |
 | 07 | Control Plane React & Grafo | App Vite e React com Tailwind/shadcn/ui e TanStack Query, gestão de tokens e logs, observabilidade da ingestão, job de arestas em `document_links`, endpoint `/graph` e visualização Canvas/WebGL. |
@@ -275,4 +293,19 @@ da spec. Templates e comandos dependentes DEVEM consultar a constituição vigen
   as evidências das próximas specs. Não exige migration nem alteração de comportamento
   da aplicação. A ratificação original e os princípios I–VI são preservados.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-02
+- **1.2.0 — 2026-12-02:** mediante aprovação do responsável para remediar C1/C2 da análise
+  da Spec 03, formaliza parser/serializer local, inferência e hash nessa entrega, com reuso
+  na Spec 04. Explicita a gramática `{user_id}/{relativePath}` e a árvore Obsidian com
+  agrupador de projetos, diários, notas sem projeto e anexos, mantendo o UUID obrigatório
+  e os controles de acesso do princípio III. Amplia os contratos e o roadmap sem remover
+  princípios ou mudar os gates de qualidade. Impacta os artefatos da Spec 03 e o futuro
+  plano da Spec 04; não exige migration de banco, migração de storage ainda não entregue
+  ou reabertura dos aceites das Specs 01–02. Ratificação original preservada.
+
+- **1.3.0 — 2026-12-05:** formaliza a pasta organizadora opcional solicitada pelo
+  responsável (`Notas - Project Nexus/`) para selecionar parte do cofre existente.
+  Adiciona configuração explícita de raiz lógica sem mover objetos, alterar hashes ou
+  relaxar isolamento por UUID. Impacta parser, geração de caminhos, smoke e artefatos
+  da Spec 03; não exige migração de dados nem mudança nas Specs 01–02 ou na indexação.
+
+**Version**: 1.3.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05

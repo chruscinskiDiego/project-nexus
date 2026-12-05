@@ -1,3 +1,4 @@
+import { StorageModule } from './storage/storage.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { rootEnvPath, validateEnvironment } from './config/env.schema';
@@ -18,6 +19,7 @@ import { McpTokensModule } from './mcp-tokens/mcp-tokens.module';
     HealthModule,
     AuthModule,
     McpTokensModule,
+    StorageModule,
   ],
 })
 export class AppModule {}

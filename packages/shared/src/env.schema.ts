@@ -1,6 +1,22 @@
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
+export const storageVaultRootSchema = z
+  .string()
+  .max(1024)
+  .refine(
+    (value) =>
+      value === '' ||
+      (!value.includes('\\') &&
+        !/\p{Cc}/u.test(value) &&
+        value
+          .split('/')
+          .every(
+            (segment) =>
+              segment.length > 0 && segment.trim() === segment && !segment.startsWith('.'),
+          )),
+    { message: 'Vault root must be a canonical relative directory' },
+  );
 const databaseUrl = z
   .string()
   .min(1)
@@ -47,7 +63,24 @@ const BaseEnvSchema = z.object({
       }
     }),
   WEB_APP_URL: z.string().url().optional(),
+  R2_ACCOUNT_ID: z.string().min(1),
+  R2_ACCESS_KEY_ID: z.string().min(1),
+  R2_SECRET_ACCESS_KEY: z.string().min(1),
+  R2_BUCKET_NAME: z.string().min(1),
+  R2_ENDPOINT: z.string().url(),
+  R2_PRESIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  R2_VAULT_ROOT: storageVaultRootSchema.optional(),
 });
+export const StorageEnvSchema = BaseEnvSchema.pick({
+  R2_ACCOUNT_ID: true,
+  R2_ACCESS_KEY_ID: true,
+  R2_SECRET_ACCESS_KEY: true,
+  R2_BUCKET_NAME: true,
+  R2_ENDPOINT: true,
+  R2_PRESIGNED_URL_TTL_SECONDS: true,
+  R2_VAULT_ROOT: true,
+});
+export type StorageEnvironment = z.infer<typeof StorageEnvSchema>;
 export const DatabaseEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true });
 export const SeedEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true, ALLOWED_EMAILS: true });
 export const EnvSchema = BaseEnvSchema.superRefine((env, ctx) => {
@@ -75,6 +108,7 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   return result.data;
 }
 
+export const parseStorageEnvironment = (input: unknown) => parse(StorageEnvSchema, input);
 export const parseEnvironment = (input: unknown) => parse(EnvSchema, input);
 export const parseDatabaseEnvironment = (input: unknown) => parse(DatabaseEnvSchema, input);
 
