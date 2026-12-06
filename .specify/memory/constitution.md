@@ -1,14 +1,16 @@
 <!--
 Sync Impact Report — material temporário para revisão; remover antes do commit.
-Versão: 1.2.0 → 1.3.0 (MINOR: pasta organizadora opcional do cofre).
-Motivação: o responsável definiu Notas - Project Nexus/ como árvore local participante
-em 2026-12-05. Formalização do ajuste solicitado durante a configuração e o aceite.
-Princípios I–VII: preservados. Ampliada somente a convenção de caminhos para distinguir
-raiz física e interpretação lógica. UUID, fronteira exata, Zod e hash permanecem.
-Impacto: FR-027/T056, parser/geradores, configuração compartilhada, smoke e documentação.
-Sem migration, movimentação de objetos ou reabertura das Specs 01–02. A Spec 04 reutiliza
-o parser configurado, mantendo ingestão/IA/persistência fora da Spec 03.
-Templates e comandos: inalterados. Nenhum TODO de governança.
+Versão: 1.3.0 → 2.0.0 (MAJOR: exceção explícita à proibição de regeneração inalterada).
+Motivação: o responsável aprovou em 2026-12-06 a remediação de C1 da análise da Spec 04,
+preservando a reindexação de manutenção solicitada com force = true explícito.
+Princípio modificado: IV. Idempotência e anti-loop por hash (título preservado).
+Princípios I–III e V–VII: preservados. Seções adicionadas/removidas: nenhuma.
+Contrato de diff incremental alinhado à exceção do princípio IV; gatilhos automáticos
+continuam sujeitos à idempotência, sem habilitação implícita de força.
+Impacto: FR-010, registro de force no trace e alinhamento de spec/plan/tasks da Spec 04.
+Sem migration, alteração de dados ou reabertura dos aceites das Specs 01–03.
+Templates e comandos: inalterados; consultam a constituição vigente em runtime.
+Nenhum placeholder ou TODO de governança pendente.
 -->
 
 # Nexus Constitution
@@ -42,11 +44,19 @@ e NUNCA persistido em texto puro no banco.
 
 ### IV. Idempotência e anti-loop por hash
 
-Toda ingestão DEVE verificar `content_hash`, calculado com SHA-256 do documento, e
-`chunk_hash`, calculado com SHA-256 de cada chunk, antes de gerar embeddings. Apenas chunks
-novos ou alterados DEVEM ser enviados em lote ao modelo. Conteúdo inalterado NÃO DEVE gerar
-embeddings duplicados. A mesma verificação DEVE impedir loops entre escrita via MCP e
-eventos do R2. A persistência de documentos e chunks DEVE ser atômica.
+Toda ingestão normal ou automática DEVE verificar `content_hash`, calculado com SHA-256
+do documento, e `chunk_hash`, calculado com SHA-256 de cada chunk, antes de gerar embeddings.
+Apenas chunks novos ou alterados DEVEM ser enviados em lote ao modelo; conteúdo inalterado
+NÃO DEVE gerar embeddings duplicados.
+
+Excepcionalmente, uma reindexação de manutenção iniciada manualmente, com `force = true`
+explícito, PODE regenerar todos os embeddings do documento. Essa opção NÃO DEVE ser
+habilitada implicitamente nem por eventos automáticos. Seu uso DEVE constar no trace da
+execução.
+
+Ambas as modalidades DEVEM preservar isolamento por usuário, validação dos vetores e
+persistência atômica de documentos e chunks. A modalidade normal DEVE manter a proteção
+contra loops entre escrita via MCP e eventos do R2.
 
 ### V. Tipagem ponta a ponta com Zod
 
@@ -197,8 +207,10 @@ similaridade de cosseno e limitados ao Top 10.
 - **Chunking semântico:** documentos Markdown DEVEM ser divididos por cabeçalhos `#`, `##`
   e `###`, preservando `heading_path` em cada chunk. Fatiamento por número fixo de caracteres
   é proibido.
-- **Diff incremental:** `content_hash` e `chunk_hash` DEVEM ser verificados antes da geração
-  de embeddings; apenas chunks com hash novo ou alterado DEVEM ser enviados em lote ao modelo.
+- **Diff incremental:** na ingestão normal ou automática, `content_hash` e `chunk_hash`
+  DEVEM ser verificados antes da geração de embeddings; apenas chunks com hash novo ou
+  alterado DEVEM ser enviados em lote ao modelo. A reindexação manual de manutenção PODE
+  regenerar os embeddings somente nos termos da exceção explícita do princípio IV.
 - **Atomicidade:** a atualização de `documents` e `document_chunks` DEVE ocorrer na mesma
   transação, com `BEGIN ... COMMIT`, impedindo persistência parcial.
 - **Debounce:** a partir da Spec 06, eventos do R2/Obsidian DEVEM aguardar uma janela de
@@ -308,4 +320,14 @@ da spec. Templates e comandos dependentes DEVEM consultar a constituição vigen
   relaxar isolamento por UUID. Impacta parser, geração de caminhos, smoke e artefatos
   da Spec 03; não exige migração de dados nem mudança nas Specs 01–02 ou na indexação.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
+- **2.0.0 — 2026-12-06:** mediante aprovação do responsável para remediar C1 da análise
+  da Spec 04, formaliza reindexação de manutenção manual com `force = true` explícito.
+  O princípio IV passa a permitir regeneração de conteúdo inalterado somente nessa
+  modalidade, com registro no trace; acionamento implícito ou por evento automático
+  permanece proibido. Trata-se de MAJOR por introduzir exceção à proibição normativa
+  anterior. Atualiza também o contrato de diff incremental e exige alinhamento de
+  spec/plan/tasks da Spec 04. Mantém isolamento, validação dos vetores, atomicidade e
+  proteção anti-loop da modalidade normal; não exige migration nem alteração de dados
+  e não reabre aceites das Specs 01–03. Ratificação original preservada.
+
+**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-06

@@ -10,3 +10,4 @@ coverage/
 **/dist-test/
 **/build/
 .DS_Store
+**/.genkit/

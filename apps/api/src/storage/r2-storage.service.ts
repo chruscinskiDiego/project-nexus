@@ -80,6 +80,10 @@ export class R2StorageService implements OnModuleDestroy {
     this.bucket = config.getOrThrow('R2_BUCKET_NAME');
   }
 
+  buildKey(userId: string, relativePath: string): string {
+    return this.buildUserKey(userId, relativePath);
+  }
+
   private buildUserKey(userId: string, relativePath: string, allowEmpty = false): string {
     try {
       validateUserId(userId);

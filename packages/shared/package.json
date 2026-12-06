@@ -19,7 +19,8 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "zod-genkit": "npm:zod@3.25.76"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

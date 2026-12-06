@@ -63,6 +63,15 @@ const BaseEnvSchema = z.object({
       }
     }),
   WEB_APP_URL: z.string().url().optional(),
+  GEMINI_API_KEY: z.string().min(1),
+  EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-001'),
+  EMBEDDING_DIMENSIONS: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === 768, { message: 'EMBEDDING_DIMENSIONS must match pgvector vector(768)' })
+    .default(768),
+  INGESTION_MAX_CHUNK_TOKENS: z.coerce.number().int().min(128).max(2048).default(512),
+  INGESTION_EMBEDDING_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(50),
   R2_ACCOUNT_ID: z.string().min(1),
   R2_ACCESS_KEY_ID: z.string().min(1),
   R2_SECRET_ACCESS_KEY: z.string().min(1),

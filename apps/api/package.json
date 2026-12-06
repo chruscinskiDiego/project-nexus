@@ -11,7 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "build:test": "tsc -p tsconfig.test.json",
-    "test:unit": "npm run build:test && node --require reflect-metadata --test dist-test/test/unit/*.test.js dist-test/src/storage/*.spec.js",
+    "test:unit": "npm run build:test && node --require reflect-metadata --test dist-test/test/unit/*.test.js dist-test/src/storage/*.spec.js dist-test/src/ai/*.spec.js dist-test/src/ingestion/*.spec.js",
     "test:integration": "npm run build:test && node --require reflect-metadata --test --test-concurrency=1 dist-test/test/integration/*.test.js",
     "prebuild": "npm run build -w @nexus/shared",
     "prestart:dev": "npm run build -w @nexus/shared",
@@ -23,11 +23,16 @@
     "preseed:token": "npm run build -w @nexus/shared",
     "seed:token": "tsx src/scripts/seed-token.ts",
     "prestorage:smoke": "npm run build -w @nexus/shared",
-    "storage:smoke": "tsx src/scripts/storage-smoke.ts"
+    "storage:smoke": "tsx src/scripts/storage-smoke.ts",
+    "preingestion:run": "npm run build",
+    "ingestion:run": "tsx src/scripts/run-ingestion.ts",
+    "pregenkit:ui": "npm run build",
+    "genkit:ui": "genkit start -- tsx --watch src/scripts/genkit-dev.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
     "@aws-sdk/s3-request-presigner": "^3.1184.0",
+    "@genkit-ai/google-genai": "1.44.0",
     "@nestjs/common": "11.2.12",
     "@nestjs/config": "4.0.4",
     "@nestjs/core": "11.2.12",
@@ -37,6 +42,7 @@
     "@nexus/shared": "*",
     "cookie-parser": "1.4.7",
     "drizzle-orm": "0.45.4",
+    "genkit": "1.44.0",
     "gray-matter": "^4.0.3",
     "js-yaml": "^4.3.2",
     "passport": "0.7.0",
@@ -58,6 +64,7 @@
     "@types/passport-jwt": "4.0.2",
     "@types/pg": "^8.0.0",
     "drizzle-kit": "0.31.11",
+    "genkit-cli": "1.46.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3"
   }

@@ -1,3 +1,5 @@
+import { GENKIT_AI, GENKIT_EMBEDDER } from '../../src/ai/genkit.provider';
+import { FakeGenkit } from './ingestion-fixtures';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { R2_CLIENT } from '../../src/storage/storage-client.provider';
 import './install-auth-env';
@@ -6,11 +8,19 @@ import { JwtService } from '@nestjs/jwt';
 import { AppModule } from '../../src/app.module';
 import { PG_POOL, createDatabasePool } from '../../src/database/database.provider';
 import { configureHttp } from '../../src/configure-http';
-export async function createAuthApp(databaseUrl: string, storageClient?: S3Client) {
+export async function createAuthApp(
+  databaseUrl: string,
+  storageClient?: S3Client,
+  ai = new FakeGenkit(),
+) {
   const pool = createDatabasePool(databaseUrl);
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PG_POOL)
-    .useValue(pool);
+    .useValue(pool)
+    .overrideProvider(GENKIT_AI)
+    .useValue(ai)
+    .overrideProvider(GENKIT_EMBEDDER)
+    .useValue('fake-embedder');
   if (storageClient) builder.overrideProvider(R2_CLIENT).useValue(storageClient);
   const module = await builder.compile();
   const app = module.createNestApplication({ logger: false });
@@ -20,6 +30,7 @@ export async function createAuthApp(databaseUrl: string, storageClient?: S3Clien
 
   return {
     app,
+    ai,
     pool,
     url,
     jwt: app.get(JwtService),

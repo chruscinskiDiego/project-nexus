@@ -213,3 +213,14 @@ test('invalid modification dates become sanitized storage failures', async () =>
   });
   await assert.rejects(() => service.listObjects(ownerA), { status: 503 });
 });
+
+test('public key builder preserves physical vault root, normalizes paths and rejects traversal without I/O', () => {
+  const { service, client } = fixture();
+  assert.equal(
+    service.buildKey(ownerA, '/Notas - Project Nexus/pessoal\\note.MD'),
+    ownerA + '/Notas - Project Nexus/pessoal/note.MD',
+  );
+  assert.throws(() => service.buildKey(ownerA, '../a.md'), { status: 400 });
+  assert.throws(() => service.buildKey('invalid', 'a.md'), { status: 400 });
+  assert.equal(client.calls.length, 0);
+});
