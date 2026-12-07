@@ -1,3 +1,4 @@
+import { McpModule } from './mcp/mcp.module';
 import { IngestionModule } from './ingestion/ingestion.module';
 import { StorageModule } from './storage/storage.module';
 import { Module } from '@nestjs/common';
@@ -22,6 +23,7 @@ import { McpTokensModule } from './mcp-tokens/mcp-tokens.module';
     McpTokensModule,
     StorageModule,
     IngestionModule,
+    McpModule,
   ],
 })
 export class AppModule {}

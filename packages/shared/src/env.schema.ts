@@ -34,6 +34,20 @@ const databaseUrl = z
     }
   });
 
+const httpUrl = z
+  .string()
+  .url()
+  .refine(
+    (value) => {
+      try {
+        return ['http:', 'https:'].includes(new URL(value).protocol);
+      } catch {
+        return false;
+      }
+    },
+    { message: 'HTTP or HTTPS URL required' },
+  );
+
 const BaseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: port.default(3000),
@@ -44,7 +58,7 @@ const BaseEnvSchema = z.object({
   DATABASE_URL: databaseUrl,
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
-  GOOGLE_CALLBACK_URL: z.string().url(),
+  GOOGLE_CALLBACK_URL: httpUrl,
   ALLOWED_EMAILS: z
     .string()
     .transform((value) => value.split(',').map((email) => email.trim().toLowerCase()))
@@ -62,7 +76,26 @@ const BaseEnvSchema = z.object({
         return false;
       }
     }),
-  WEB_APP_URL: z.string().url().optional(),
+  WEB_APP_URL: httpUrl.optional(),
+  MCP_DEFAULT_SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.65),
+  MCP_DEFAULT_SEARCH_LIMIT: z.coerce.number().int().min(1).max(20).default(10),
+  MCP_MAX_SEARCH_LIMIT: z.coerce.number().int().min(1).max(50).default(20),
+  MCP_DEFAULT_TIMEZONE: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => {
+        try {
+          new Intl.DateTimeFormat('en', { timeZone: value });
+
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Recognized timezone required' },
+    )
+    .default('America/Sao_Paulo'),
   GEMINI_API_KEY: z.string().min(1),
   EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-001'),
   EMBEDDING_DIMENSIONS: z.coerce
@@ -93,6 +126,12 @@ export type StorageEnvironment = z.infer<typeof StorageEnvSchema>;
 export const DatabaseEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true });
 export const SeedEnvSchema = BaseEnvSchema.pick({ DATABASE_URL: true, ALLOWED_EMAILS: true });
 export const EnvSchema = BaseEnvSchema.superRefine((env, ctx) => {
+  if (env.MCP_DEFAULT_SEARCH_LIMIT > Math.min(20, env.MCP_MAX_SEARCH_LIMIT))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['MCP_DEFAULT_SEARCH_LIMIT'],
+      message: 'Default exceeds effective search maximum',
+    });
   if (env.NODE_ENV !== 'production') return;
   for (const field of ['GOOGLE_CALLBACK_URL', 'WEB_APP_URL'] as const) {
     if (env[field]) {

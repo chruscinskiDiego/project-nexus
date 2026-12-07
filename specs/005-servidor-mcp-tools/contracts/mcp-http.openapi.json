@@ -1,0 +1,610 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nexus MCP Streamable HTTP",
+    "version": "0.1.0",
+    "description": "Design contract, protocol baseline 2025-11-25 with @modelcontextprotocol/sdk 1.32.2. Host is checked against trusted GOOGLE_CALLBACK_URL host, not supplied forwarded authority. No persistent session, no SSE legacy endpoint. JSON-RPC envelope errors are distinct from tool business errors."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Must match canonical host/port in GOOGLE_CALLBACK_URL."
+    },
+    {
+      "url": "https://nexus.example.com",
+      "description": "Example only; production proxy preserves configured canonical API Host."
+    }
+  ],
+  "paths": {
+    "/mcp": {
+      "post": {
+        "summary": "Stateless Streamable HTTP MCP endpoint",
+        "operationId": "mcpPost",
+        "security": [
+          {
+            "McpBearer": []
+          }
+        ],
+        "description": "McpTokenGuard authenticates each well-formed request. Server/transport per POST; JSON response enabled, no session ID. Origin/Host policy precedes transport; no resources, prompts or tasks. All core names are discoverable; execution permissions are independent.",
+        "parameters": [
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "application/json, text/event-stream"
+          },
+          {
+            "name": "MCP-Protocol-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2025-11-25",
+            "description": "Required by the client contract after initialize; must be a revision supported by the pinned SDK. Initialize negotiates params.protocolVersion."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "When present, must equal API callback origin or configured WEB_APP_URL origin; duplicate/null/malformed origins rejected."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": {
+                    "const": "2.0"
+                  },
+                  "id": {
+                    "type": ["string", "number"]
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "params": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "additionalProperties": false
+              },
+              "examples": {
+                "initialize": {
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                      "protocolVersion": "2025-11-25",
+                      "capabilities": {},
+                      "clientInfo": {
+                        "name": "nexus-smoke",
+                        "version": "0.1.0"
+                      }
+                    }
+                  }
+                },
+                "initialized": {
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "method": "notifications/initialized"
+                  }
+                },
+                "toolsList": {
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/list",
+                    "params": {}
+                  }
+                },
+                "toolCall": {
+                  "value": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                      "name": "list_projects",
+                      "arguments": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC result or method/parameter error. Tool business errors use result.isError=true, not an HTTP error. Successful tool results include content text and equivalent structuredContent.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["jsonrpc", "id"],
+                  "properties": {
+                    "jsonrpc": {
+                      "const": "2.0"
+                    },
+                    "id": {
+                      "type": ["string", "number", "null"]
+                    },
+                    "result": {
+                      "type": "object"
+                    },
+                    "error": {
+                      "type": "object",
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      }
+                    }
+                  },
+                  "oneOf": [
+                    {
+                      "required": ["result"]
+                    },
+                    {
+                      "required": ["error"]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted notification, no body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON/envelope, unsupported protocol revision, invalid batch or invalid request. Parser layer can reject before guard.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["jsonrpc", "id", "error"],
+                      "properties": {
+                        "jsonrpc": {
+                          "const": "2.0"
+                        },
+                        "id": {
+                          "type": ["string", "number", "null"]
+                        },
+                        "error": {
+                          "type": "object",
+                          "required": ["code", "message"],
+                          "properties": {
+                            "code": {
+                              "type": "integer"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "data": {}
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["statusCode", "message"],
+                      "properties": {
+                        "statusCode": {
+                          "const": 400
+                        },
+                        "message": {
+                          "type": ["string", "array"]
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Existing Nest JSON parser may reject malformed input before guard/transport."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid/revoked/expired MCP credential, inactive user or web JWT on a well-formed request.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host/Origin policy rejected request; not a tool authorization error.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Accept must include application/json and text/event-stream.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["jsonrpc", "id", "error"],
+                  "properties": {
+                    "jsonrpc": {
+                      "const": "2.0"
+                    },
+                    "id": {
+                      "type": ["string", "number", "null"]
+                    },
+                    "error": {
+                      "type": "object",
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the existing JSON parser body limit.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["jsonrpc", "id", "error"],
+                  "properties": {
+                    "jsonrpc": {
+                      "const": "2.0"
+                    },
+                    "id": {
+                      "type": ["string", "number", "null"]
+                    },
+                    "error": {
+                      "type": "object",
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized bootstrap/transport failure before a response is committed.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication dependency unavailable; not an invalid-token response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Unsupported for stateless Nexus MCP",
+        "operationId": "mcpGetUnsupported",
+        "security": [
+          {
+            "McpBearer": []
+          }
+        ],
+        "responses": {
+          "405": {
+            "description": "Authenticated request: Method Not Allowed, no tool invocation.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Allow": {
+                "schema": {
+                  "type": "string",
+                  "const": "POST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or absent MCP token.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host/Origin policy rejected.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication dependency unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unsupported for stateless Nexus MCP",
+        "operationId": "mcpDeleteUnsupported",
+        "security": [
+          {
+            "McpBearer": []
+          }
+        ],
+        "responses": {
+          "405": {
+            "description": "Authenticated request: Method Not Allowed, no tool invocation.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Allow": {
+                "schema": {
+                  "type": "string",
+                  "const": "POST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or absent MCP token.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host/Origin policy rejected.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication dependency unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Sanitized authentication, policy or parser error; no private details."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "McpBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "nxs_live_<secret>",
+        "description": "Machine token from Spec02. Web JWT is not accepted."
+      }
+    }
+  }
+}

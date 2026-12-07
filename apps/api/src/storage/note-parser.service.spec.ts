@@ -234,3 +234,19 @@ test('hash delegates to raw UTF8 bytes and daily paths do not depend on clock', 
     assert.throws(() => service.buildDailyLogRelativePath(environment, '2026-12-02'));
   assert.throws(() => service.buildDailyLogRelativePath('pessoal', 'bad'));
 });
+
+test('editing API preserves only explicit frontmatter, nested extras, nulls and prior body', () => {
+  const parser = new NoteParserService('Notas - Project Nexus');
+  const raw =
+    '---\nenvironment: pessoal\nproject: null\ntags: [old]\nextra:\n  nested: true\n---\n# Original\n\nOld content.\n';
+  const result = parser.parseMarkdownNoteForUpdate(
+    '11111111-1111-4111-8111-111111111111/Notas - Project Nexus/pessoal/diario/2026/2026-12-06.md',
+    raw,
+  );
+  assert.equal(result.parsed.docType, 'daily-log');
+  assert.equal(result.frontmatter.type, undefined);
+  assert.equal(result.frontmatter.title, undefined);
+  assert.equal(result.frontmatter.project, null);
+  assert.deepEqual(result.frontmatter.extra, { nested: true });
+  assert(result.parsed.body.includes('Old content.'));
+});

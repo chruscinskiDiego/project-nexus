@@ -4,3 +4,4 @@ export * from './health.schema';
 export * from './schemas/mcp-token.schema';
 export * from './schemas/note.schema';
 export * from './schemas/ingestion.schema';
+export * from './schemas/mcp-tools.schema';

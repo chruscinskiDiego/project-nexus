@@ -1,14 +1,16 @@
 <!--
 Sync Impact Report — material temporário para revisão; remover antes do commit.
-Versão: 1.3.0 → 2.0.0 (MAJOR: exceção explícita à proibição de regeneração inalterada).
-Motivação: o responsável aprovou em 2026-12-06 a remediação de C1 da análise da Spec 04,
-preservando a reindexação de manutenção solicitada com force = true explícito.
-Princípio modificado: IV. Idempotência e anti-loop por hash (título preservado).
-Princípios I–III e V–VII: preservados. Seções adicionadas/removidas: nenhuma.
-Contrato de diff incremental alinhado à exceção do princípio IV; gatilhos automáticos
-continuam sujeitos à idempotência, sem habilitação implícita de força.
-Impacto: FR-010, registro de force no trace e alinhamento de spec/plan/tasks da Spec 04.
-Sem migration, alteração de dados ou reabertura dos aceites das Specs 01–03.
+Versão: 2.0.0 → 3.0.0 (MAJOR: flexibilização do teto normativo de dez resultados).
+Motivação: o responsável aprovou em 2026-12-06 a remediação de C1 da análise da Spec 05,
+preservando o máximo público solicitado de vinte resultados e o padrão de dez.
+Princípio modificado: II. Busca vetorial pura com pré-filtragem relacional (título preservado);
+a regra de limite referenciada pelo princípio é detalhada na seção de search_memory.
+Princípios I e III–VII: preservados. Seções adicionadas/removidas: nenhuma.
+Máximo efetivo min(20, MCP_MAX_SEARCH_LIMIT), configuração explícita válida e rejeição de
+limites incompatíveis formalizados; corte padrão 0,65, filtros e SET LOCAL preservados.
+Impacto: FR-008/009/028 e SC-003 da Spec 05; reavaliar Constitution Check e referência
+de governança das tarefas. Spec, contratos e testes planejados já preveem o máximo vinte.
+Sem migration, alteração de dados ou reabertura dos aceites das Specs 01–04.
 Templates e comandos: inalterados; consultam a constituição vigente em runtime.
 Nenhum placeholder ou TODO de governança pendente.
 -->
@@ -165,7 +167,14 @@ Toda busca DEVE aplicar simultaneamente:
 A consulta DEVE executar dentro de transação com
 `SET LOCAL hnsw.iterative_scan = strict_order;`. O corte mínimo padrão DEVE ser
 `(1 - (c.embedding <=> $embedding)) >= 0.65`. Os resultados DEVEM ser ordenados por
-similaridade de cosseno e limitados ao Top 10.
+similaridade de cosseno decrescente. O limite padrão DEVE ser dez resultados. O contrato
+público PODE aceitar `limit` inteiro entre 1 e 20, respeitando também o máximo operacional
+configurado. O máximo efetivo DEVE ser `min(20, MCP_MAX_SEARCH_LIMIT)`; configurar um máximo
+operacional acima de vinte NÃO DEVE ampliar o contrato público. Valores solicitados acima
+do máximo efetivo e configurações cujo limite padrão o exceda DEVEM ser rejeitados.
+Configuração explícita válida PODE substituir o limite padrão de dez, sem ultrapassar o
+máximo efetivo. Esses limites NÃO DEVEM ampliar o escopo autorizado nem reduzir
+automaticamente o corte de similaridade.
 
 ### Autenticação e autorização
 
@@ -330,4 +339,15 @@ da spec. Templates e comandos dependentes DEVEM consultar a constituição vigen
   proteção anti-loop da modalidade normal; não exige migration nem alteração de dados
   e não reabre aceites das Specs 01–03. Ratificação original preservada.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-06
+- **3.0.0 — 2026-12-06:** mediante aprovação do responsável para remediar C1 da análise
+  da Spec 05, redefine o limite da busca vetorial: dez resultados por padrão e parâmetro
+  público inteiro de 1 a 20, sujeito a `min(20, MCP_MAX_SEARCH_LIMIT)`. Configuração
+  explícita válida pode substituir o padrão; limites e configurações incompatíveis são
+  rejeitados. Trata-se de MAJOR por flexibilizar o teto normativo anterior de Top 10,
+  referenciado pelo princípio II. Preserva corte padrão 0,65, ordenação por similaridade,
+  filtros de isolamento, transação com SET LOCAL e demais princípios. Alinha a constituição
+  aos contratos de busca já previstos na Spec 05 e exige reavaliação do Constitution Check
+  e atualização da referência nas tarefas. Não exige migration, alteração de dados ou
+  reabertura dos aceites das Specs 01–04. Ratificação original preservada.
+
+**Version**: 3.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-06

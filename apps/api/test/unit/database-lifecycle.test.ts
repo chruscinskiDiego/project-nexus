@@ -1,3 +1,4 @@
+import { MCP_DAILY_LOCK_POOL } from '../../src/mcp/mcp-daily-lock.service';
 import '../support/install-auth-env';
 import 'reflect-metadata';
 import { test } from 'node:test';
@@ -7,7 +8,7 @@ import type { Pool } from 'pg';
 import { DatabaseModule } from '../../src/database/database.module';
 import { DRIZZLE_DB, PG_POOL } from '../../src/database/database.provider';
 
-test('global DI is resolvable without connecting; app.close ends the single pool', async () => {
+test('global DI resolves without connecting; app.close ends domain and dedicated lock pools', async () => {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://fixture:fixture@127.0.0.1:5432/fixture';
   try {
@@ -15,6 +16,7 @@ test('global DI is resolvable without connecting; app.close ends the single pool
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const app = module.createNestApplication({ logger: false });
     const pool = app.get<Pool>(PG_POOL);
+    const lockPool = app.get<Pool>(MCP_DAILY_LOCK_POOL);
     try {
       await app.init();
       assert.strictEqual(app.get(PG_POOL), pool);
@@ -25,6 +27,7 @@ test('global DI is resolvable without connecting; app.close ends the single pool
     }
 
     await assert.rejects(pool.query('SELECT 1'), /Cannot use a pool after calling end/);
+    await assert.rejects(lockPool.query('SELECT 1'), /Cannot use a pool after calling end/);
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;

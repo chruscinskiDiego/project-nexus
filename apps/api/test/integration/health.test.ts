@@ -1,3 +1,4 @@
+import { MCP_DAILY_LOCK_POOL, createDailyLockPool } from '../../src/mcp/mcp-daily-lock.service';
 import '../support/install-auth-env';
 import 'reflect-metadata';
 import { test } from 'node:test';
@@ -21,6 +22,8 @@ test(
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PG_POOL)
       .useValue(pool)
+      .overrideProvider(MCP_DAILY_LOCK_POOL)
+      .useValue(createDailyLockPool(db.url))
       .compile();
     const app = module.createNestApplication({ logger: false });
     try {
@@ -52,6 +55,8 @@ test(
     const badModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PG_POOL)
       .useValue(badPool)
+      .overrideProvider(MCP_DAILY_LOCK_POOL)
+      .useValue(createDailyLockPool(rejected.href))
       .compile();
     const badApp = badModule.createNestApplication({ logger: false });
     try {

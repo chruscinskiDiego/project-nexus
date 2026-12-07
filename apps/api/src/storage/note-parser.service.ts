@@ -100,6 +100,16 @@ export class NoteParserService {
     };
   }
 
+  parseMarkdownNoteForUpdate(
+    r2Key: string,
+    rawContent: string,
+  ): { parsed: ParsedNote; frontmatter: NoteFrontmatterInput } {
+    const parsed = this.parseMarkdownNote(r2Key, rawContent);
+    const frontmatter = noteFrontmatterSchema.parse(readNoteYaml(rawContent).data);
+
+    return { parsed, frontmatter };
+  }
+
   computeContentHash(rawContent: string | Buffer): string {
     return computeContentHash(rawContent);
   }

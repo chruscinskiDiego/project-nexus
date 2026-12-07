@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { S3Client } from '@aws-sdk/client-s3';
 import type { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { parseStorageEnvironment } from '@nexus/shared';
-import { R2StorageService } from './r2-storage.service';
+import { R2StorageService, StorageConditionalConflict } from './r2-storage.service';
 import {
   FakeS3,
   storageEnv,
@@ -223,4 +223,47 @@ test('public key builder preserves physical vault root, normalizes paths and rej
   assert.throws(() => service.buildKey(ownerA, '../a.md'), { status: 400 });
   assert.throws(() => service.buildKey('invalid', 'a.md'), { status: 400 });
   assert.equal(client.calls.length, 0);
+});
+
+test('conditional updates preserve exact strong ETag and distinguish safe conflicts from unknown outcomes', async () => {
+  const { client: fake, service } = fixture();
+  fake.responses.push({ ETag: '"next"' });
+  await service.putObject({
+    userId: ownerA,
+    relativePath: 'pessoal/a.md',
+    content: 'new',
+    ifMatch: '"original"',
+  });
+  assert.equal(fake.calls[0].input.IfMatch, '"original"');
+  assert.equal(fake.calls[0].input.IfNoneMatch, undefined);
+  for (const ifMatch of ['*', 'W/"weak"', '', 'missing-quotes'])
+    await assert.rejects(
+      service.putObject({ userId: ownerA, relativePath: 'pessoal/a.md', content: 'new', ifMatch }),
+    );
+  await assert.rejects(
+    service.putObject({
+      userId: ownerA,
+      relativePath: 'pessoal/a.md',
+      content: 'new',
+      ifMatch: '"old"',
+      createOnly: true,
+    }),
+  );
+  for (const attempts of [1, 2, undefined]) {
+    fake.responses.push(
+      Object.assign(s3Error('PreconditionFailed', 412), {
+        $metadata: { httpStatusCode: 412, attempts },
+      }),
+    );
+    await assert.rejects(
+      service.putObject({
+        userId: ownerA,
+        relativePath: 'pessoal/a.md',
+        content: 'new',
+        ifMatch: '"old"',
+      }),
+      (error: unknown) =>
+        error instanceof StorageConditionalConflict && error.retrySafe === (attempts === 1),
+    );
+  }
 });

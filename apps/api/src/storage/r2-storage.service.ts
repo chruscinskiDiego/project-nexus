@@ -33,6 +33,28 @@ export interface PutObjectInput {
   content: string | Buffer;
   contentType?: string;
   createOnly?: boolean;
+  ifMatch?: string;
+}
+export function isStrongStorageEtag(value: unknown): value is string {
+  return typeof value === 'string' && /^"[\x21\x23-\x7e\x80-\xff]+"$/.test(value);
+}
+
+export class StorageConditionalConflict extends ConflictException {
+  constructor(
+    createOnly: boolean,
+    readonly retrySafe: boolean,
+  ) {
+    super({
+      statusCode: 409,
+      code: createOnly ? 'STORAGE_OBJECT_EXISTS' : 'STORAGE_VERSION_CONFLICT',
+      message: createOnly ? 'Storage object already exists' : 'Storage object version changed',
+    });
+  }
+}
+export class StorageWriteOutcomeError extends ServiceUnavailableException {
+  constructor(readonly outcomeUnknown: boolean) {
+    super({ statusCode: 503, code: 'STORAGE_UNAVAILABLE', message: 'Storage unavailable' });
+  }
 }
 export interface StorageObjectHead {
   size: number;
@@ -122,7 +144,12 @@ export class R2StorageService implements OnModuleDestroy {
   async putObject(params: PutObjectInput) {
     const r2Key = this.buildUserKey(params.userId, params.relativePath);
     const body = Buffer.from(params.content);
-    const result = await this.execute(() =>
+    if (
+      (params.createOnly && params.ifMatch !== undefined) ||
+      (params.ifMatch !== undefined && !isStrongStorageEtag(params.ifMatch))
+    )
+      throw new BadRequestException('Invalid storage write condition');
+    const write = () =>
       this.client.send(
         new PutObjectCommand({
           Bucket: this.bucket,
@@ -130,9 +157,31 @@ export class R2StorageService implements OnModuleDestroy {
           Body: body,
           ContentType: params.contentType ?? 'text/markdown; charset=utf-8',
           ...(params.createOnly ? { IfNoneMatch: '*' } : {}),
+          ...(params.ifMatch !== undefined ? { IfMatch: params.ifMatch } : {}),
         }),
-      ),
-    );
+      );
+    const result = await (async () => {
+      if (!params.createOnly && params.ifMatch === undefined) return this.execute(write);
+      try {
+        return await write();
+      } catch (error) {
+        const metadata =
+          error && typeof error === 'object' && '$metadata' in error
+            ? (error.$metadata as { httpStatusCode?: number; attempts?: number } | undefined)
+            : undefined;
+        if (metadata?.httpStatusCode === 412)
+          throw new StorageConditionalConflict(!!params.createOnly, metadata.attempts === 1);
+        const status = metadata?.httpStatusCode;
+        const rejected =
+          metadata?.attempts === 1 &&
+          status !== undefined &&
+          status >= 400 &&
+          status < 500 &&
+          status !== 408 &&
+          status !== 429;
+        throw new StorageWriteOutcomeError(!rejected);
+      }
+    })();
 
     return { r2Key, etag: result.ETag ?? null, contentHash: computeContentHash(body) };
   }
